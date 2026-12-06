@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { getHttpStatus } from "./ai-errors.server";
+import { getAiStatus } from "./ai-errors.server";
 
 export type Commitment = {
   id: string;
@@ -253,13 +253,13 @@ export const ingestSource = createServerFn({ method: "POST" })
     const supabase = context.supabase as unknown as SupabaseLike;
     const orgId = await currentOrg(supabase);
 
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
 
-    const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+    const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
     const knowledge = await import("./knowledge.server");
     const { streamText, Output, NoObjectGeneratedError } = await import("ai");
-    const claude = createLovableClaudeProvider(key);
+    const claude = createClaudeProvider(key);
 
     const { data: people } = await supabase.from("people").select("id,name").eq("org_id", orgId);
     const { data: clients } = await supabase.from("clients").select("id,name").eq("org_id", orgId);
@@ -309,14 +309,14 @@ export const ingestSource = createServerFn({ method: "POST" })
     let parsed: z.infer<typeof schema>;
     try {
       const result = streamText({
-        model: claude(OMNIFLOW_CLAUDE_MODEL),
+        model: claude(getClaudeModel()),
         output: Output.object({ schema }),
         prompt,
         maxOutputTokens: 16000,
       });
       parsed = await result.output;
     } catch (error) {
-      const status = getHttpStatus(error);
+      const status = getAiStatus(error);
       if (status === 402) throw new Error("Out of AI credits — add credits to continue.");
       if (status === 403) throw new Error("AI access is blocked for this workspace.");
       if (status === 429) throw new Error("The AI service is busy. Try again shortly.");
@@ -367,7 +367,7 @@ export const ingestSource = createServerFn({ method: "POST" })
       (c) => `${c.owner_name} promised ${c.counterparty || "the team"}: ${c.promise}. ${c.quote ?? ""}`.trim(),
     );
 
-    const { embedTexts } = await import("./ai-gateway.server");
+    const { embedTexts } = await import("./ai-provider.server");
     const candidateVectors = candidateTexts.length > 0 ? await embedTexts(key, candidateTexts) : [];
 
     const kept: { index: number; vector: number[] }[] = [];
@@ -487,12 +487,12 @@ export const deleteCommitment = createServerFn({ method: "POST" })
   });
 
 async function runPrompt(prompt: string, system: string) {
-  const key = process.env["LOVABLE_API_KEY"];
+  const key = process.env["ANTHROPIC_API_KEY"];
   if (!key) throw new Error("AI is not configured for this project.");
-  const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+  const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
   const { streamText } = await import("ai");
-  const claude = createLovableClaudeProvider(key);
-  const result = streamText({ model: claude(OMNIFLOW_CLAUDE_MODEL), system, prompt, maxOutputTokens: 16000 });
+  const claude = createClaudeProvider(key);
+  const result = streamText({ model: claude(getClaudeModel()), system, prompt, maxOutputTokens: 16000 });
   return await result.text;
 }
 
@@ -545,7 +545,7 @@ export const reindexKnowledge = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const supabase = context.supabase as unknown as SupabaseLike;
     const orgId = await currentOrg(supabase);
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
     const knowledge = await import("./knowledge.server");
     return await knowledge.reindexWorkspace(supabase, key, orgId);
@@ -557,11 +557,11 @@ export const askKnowledge = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabase = context.supabase as unknown as SupabaseLike;
     const orgId = await currentOrg(supabase);
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
 
     const knowledge = await import("./knowledge.server");
-    const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+    const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
     const { streamText } = await import("ai");
 
     // Make sure everything recorded so far has a vector before searching.
@@ -602,7 +602,7 @@ export const askKnowledge = createServerFn({ method: "POST" })
     }
 
     const result = streamText({
-      model: createLovableClaudeProvider(key)(OMNIFLOW_CLAUDE_MODEL),
+      model: createClaudeProvider(key)(getClaudeModel()),
       system:
         "You answer strictly from the organisation's own retrieved passages and tracked promises. Explain the reasoning behind decisions, quote sparingly, and cite the passage numbers you used like [2]. If the retrieved material does not contain the answer, say so plainly instead of guessing. Maximum 150 words.",
       prompt: `RETRIEVED PASSAGES:\n${context_ || "none"}\n\nRELATED TRACKED PROMISES:\n${promiseContext || "none"}\n\nQUESTION: ${data.question}`,
@@ -802,7 +802,7 @@ export const draftOutreach = createServerFn({ method: "POST" })
       .map((t) => `- ${new Date(t.created_at).toDateString()} via ${t.channel} (${t.sentiment}): ${t.note ?? ""}`)
       .join("\n");
 
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
     const { writeOutreach } = await import("./nlp.server");
     const out = await writeOutreach(supabase as any, orgId, key, l, (touches ?? []) as LeadTouch[], data.channel, "the account team");
@@ -833,7 +833,7 @@ export const analyseCall = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabase = context.supabase as unknown as SupabaseLike;
     const orgId = await currentOrg(supabase);
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
 
     const { analyseTranscript } = await import("./nlp.server");
@@ -940,7 +940,7 @@ export const draftTicketReply = createServerFn({ method: "POST" })
     const orgId = await currentOrg(supabase);
     const { data: ticket } = await supabase.from("tickets").select("*").eq("id", data.id).eq("org_id", orgId).maybeSingle();
     if (!ticket) throw new Error("Ticket not found.");
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
     const { writeSupportReply } = await import("./nlp.server");
     const r = await writeSupportReply(supabase as any, orgId, key, ticket as Ticket);

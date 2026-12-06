@@ -1,15 +1,14 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 
 /** Claude provider (Anthropic Messages API) used for every chat/reasoning call. */
-export function createLovableClaudeProvider(apiKey: string) {
-  return createAnthropic({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: { "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-  });
+export function createClaudeProvider(apiKey: string) {
+  return createAnthropic({ apiKey });
 }
 
-export const OMNIFLOW_CLAUDE_MODEL = "anthropic/claude-sonnet-5";
+/** Model id for every chat call; override with ANTHROPIC_MODEL. */
+export function getClaudeModel(env: Record<string, string | undefined> = process.env): string {
+  return env["ANTHROPIC_MODEL"] || "claude-sonnet-5-5";
+}
 
 /** Claude has no embedding model, so memory search vectors stay on the gateway's embedding model. */
 export const OMNIFLOW_EMBEDDING_MODEL = "google/gemini-embedding-2";

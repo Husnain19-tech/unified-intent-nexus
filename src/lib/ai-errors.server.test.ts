@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { getHttpStatus } from "./ai-errors.server";
+import { getAiStatus, getHttpStatus } from "./ai-errors.server";
 
 describe("getHttpStatus", () => {
   it("reads a direct HTTP status", () => {
@@ -31,5 +31,31 @@ describe("getHttpStatus", () => {
   it("handles primitive and null values", () => {
     expect(getHttpStatus(null)).toBeUndefined();
     expect(getHttpStatus("provider failed")).toBeUndefined();
+  });
+});
+
+describe("getAiStatus", () => {
+  it("maps Anthropic overloaded (529) to rate-limit 429", () => {
+    expect(getAiStatus({ statusCode: 529 })).toBe(429);
+  });
+
+  it("maps a 400 low-credit-balance response to 402", () => {
+    const error = { statusCode: 400, message: "Your credit balance is too low to access the Anthropic API." };
+    expect(getAiStatus(error)).toBe(402);
+  });
+
+  it("finds the low-credit message on a nested cause", () => {
+    const error = { cause: { statusCode: 400, responseBody: '{"error":{"message":"credit balance is too low"}}' } };
+    expect(getAiStatus(error)).toBe(402);
+  });
+
+  it("leaves other statuses unchanged", () => {
+    expect(getAiStatus({ statusCode: 400, message: "bad request" })).toBe(400);
+    expect(getAiStatus({ statusCode: 401 })).toBe(401);
+    expect(getAiStatus({ statusCode: 429 })).toBe(429);
+  });
+
+  it("returns undefined when there is no status", () => {
+    expect(getAiStatus(new Error("network down"))).toBeUndefined();
   });
 });

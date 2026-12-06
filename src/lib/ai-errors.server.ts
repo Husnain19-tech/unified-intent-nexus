@@ -29,3 +29,26 @@ export function getHttpStatus(error: unknown): number | undefined {
 
   return undefined;
 }
+
+function collectErrorText(error: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const value = current as { message?: unknown; responseBody?: unknown; cause?: unknown };
+    if (typeof value.message === "string") parts.push(value.message);
+    if (typeof value.responseBody === "string") parts.push(value.responseBody);
+    current = value.cause;
+  }
+  return parts.join(" ").toLowerCase();
+}
+
+/**
+ * HTTP status normalised for Anthropic: overloaded (529) behaves like a rate limit (429), and a
+ * 400 saying the credit balance is too low behaves like out-of-credits (402).
+ */
+export function getAiStatus(error: unknown): number | undefined {
+  const status = getHttpStatus(error);
+  if (status === 529) return 429;
+  if (status === 400 && collectErrorText(error).includes("credit balance is too low")) return 402;
+  return status;
+}

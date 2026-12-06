@@ -101,7 +101,7 @@ export const saveDoc = createServerFn({ method: "POST" })
     }
 
     try {
-      const key = process.env["LOVABLE_API_KEY"];
+      const key = process.env["ANTHROPIC_API_KEY"];
       // Empty content needs no provider call; indexSource still removes stale chunks.
       if (text && !key) throw new Error("AI key missing");
       const { indexSource } = await import("./knowledge.server");

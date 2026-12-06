@@ -1,4 +1,5 @@
 import { assertQuerySuccess } from "./query-errors.server";
+import { getAiStatus } from "./ai-errors.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -192,7 +193,7 @@ export const planMyDay = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<DayPlan> => {
     const db = context.supabase as unknown as Db;
     const orgId = await org(db);
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
     const [{ data: tasks, error: tasksError }, { data: people, error: peopleError }] = await Promise.all([
       db.from("tasks").select("id,title,status,priority,assignee_id,due_at").eq("org_id", orgId).neq("status", "done"),
@@ -207,7 +208,7 @@ export const planMyDay = createServerFn({ method: "POST" })
     const ppl = (people ?? []) as { id: string; name: string; role_title: string | null }[];
     const name = (id: string | null) => ppl.find((p) => p.id === id)?.name ?? "Unassigned";
 
-    const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+    const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
     const { streamText, Output } = await import("ai");
     const schema = z.object({
       plans: z.array(
@@ -220,7 +221,7 @@ export const planMyDay = createServerFn({ method: "POST" })
     });
     try {
       const result = streamText({
-        model: createLovableClaudeProvider(key)(OMNIFLOW_CLAUDE_MODEL),
+        model: createClaudeProvider(key)(getClaudeModel()),
         output: Output.object({ schema }),
         maxOutputTokens: 16000,
         maxRetries: 0,
@@ -240,8 +241,7 @@ export const planMyDay = createServerFn({ method: "POST" })
         }))
         .filter((p) => p.items.length);
     } catch (error) {
-      const e = error as { statusCode?: number; cause?: { statusCode?: number }; lastError?: { statusCode?: number } };
-      const s = e?.statusCode ?? e?.cause?.statusCode ?? e?.lastError?.statusCode ?? (/Payment Required/.test(String(error)) ? 402 : undefined);
+      const s = getAiStatus(error);
       if (s === 402) throw new Error("The workspace is out of AI credits. Add credits in Settings, then try Plan today again.");
       if (s === 429) throw new Error("The AI service is busy. Try again shortly.");
       console.error("planMyDay failed", error);

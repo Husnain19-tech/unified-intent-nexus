@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getHttpStatus } from "./ai-errors.server";
+import { getAiStatus } from "./ai-errors.server";
 
 type Db = {
   rpc: (fn: string, args?: Record<string, unknown>) => any;
@@ -34,20 +34,20 @@ type Decision = z.infer<typeof DecisionSchema>["decisions"][number];
 export class AgentPause extends Error {}
 
 async function decide(key: string, instructions: string, items: unknown[]): Promise<Decision[]> {
-  const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+  const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
   const { streamText, Output, NoObjectGeneratedError } = await import("ai");
-  const provider = createLovableClaudeProvider(key);
+  const provider = createClaudeProvider(key);
   const prompt = `Today is ${new Date().toDateString()}.\n${instructions}\n\nEvery decision must include every field. Use an empty string, 0 or an empty list for fields that do not apply. rationale is one short sentence a manager can read.\n\nITEMS:\n${JSON.stringify(items, null, 1)}`;
   try {
     const result = streamText({
-      model: provider(OMNIFLOW_CLAUDE_MODEL),
+      model: provider(getClaudeModel()),
       output: Output.object({ schema: DecisionSchema }),
       prompt,
       maxOutputTokens: 16000,
     });
     return (await result.output).decisions;
   } catch (error) {
-    const status = getHttpStatus(error);
+    const status = getAiStatus(error);
     if (status === 402) throw new AgentPause("Out of AI credits — add credits, then resume the agents.");
     if (status === 403) throw new AgentPause("AI access is blocked for this workspace — resume once it is re-enabled.");
     if (NoObjectGeneratedError.isInstance(error) && error.text) {

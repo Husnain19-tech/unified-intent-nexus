@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getHttpStatus } from "./ai-errors.server";
+import { getAiStatus } from "./ai-errors.server";
 
 type Db = { rpc: (fn: string, args?: Record<string, unknown>) => any; from: (table: string) => any };
 
@@ -9,14 +9,14 @@ export class AiBlocked extends Error {
   }
 }
 
-/** One structured, reasoning-backed call on the Lovable AI Gateway. */
+/** One structured, reasoning-backed call to Claude. */
 async function structured<T extends z.ZodTypeAny>(key: string, system: string, prompt: string, schema: T): Promise<z.infer<T>> {
-  const { createLovableClaudeProvider, OMNIFLOW_CLAUDE_MODEL } = await import("./ai-gateway.server");
+  const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
   const { streamText, Output, NoObjectGeneratedError } = await import("ai");
-  const provider = createLovableClaudeProvider(key);
+  const provider = createClaudeProvider(key);
   try {
     const result = streamText({
-      model: provider(OMNIFLOW_CLAUDE_MODEL),
+      model: provider(getClaudeModel()),
       system,
       prompt,
       output: Output.object({ schema }),
@@ -24,7 +24,7 @@ async function structured<T extends z.ZodTypeAny>(key: string, system: string, p
     });
     return await result.output;
   } catch (error) {
-    const status = getHttpStatus(error);
+    const status = getAiStatus(error);
     if (status === 402) throw new AiBlocked("Out of AI credits — add credits to keep the agents working.", 402);
     if (status === 403) throw new AiBlocked("AI access is blocked for this workspace.", 403);
     if (status === 429) throw new AiBlocked("The AI service is busy. Try again shortly.", 429);

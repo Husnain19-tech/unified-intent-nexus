@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/agents/run")({
           return new Response("Unauthorized", { status: 401 });
         }
 
-        const key = process.env["LOVABLE_API_KEY"];
+        const key = process.env["ANTHROPIC_API_KEY"];
         if (!key) return new Response("AI not configured", { status: 500 });
 
         const { runAgents } = await import("@/lib/agents.server");

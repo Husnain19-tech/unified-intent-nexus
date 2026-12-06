@@ -1,4 +1,4 @@
-import { chunkText, embedTexts, cosine } from "./ai-gateway.server";
+import { chunkText, embedTexts, cosine } from "./ai-provider.server";
 
 type SupabaseLike = {
   rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
