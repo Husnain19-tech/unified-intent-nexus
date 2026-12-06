@@ -40,10 +40,10 @@ async function structured<T extends z.ZodTypeAny>(key: string, system: string, p
 }
 
 /** Semantic retrieval over the organisation's memory (Knowledge Mesh). */
-async function retrieve(db: Db, orgId: string, key: string, query: string, k = 6) {
+async function retrieve(db: Db, orgId: string, query: string, k = 6) {
   try {
     const knowledge = await import("./knowledge.server");
-    const vector = await knowledge.embedQuery(key, query.slice(0, 4000));
+    const vector = await knowledge.embedQuery(query.slice(0, 4000));
     const [passages, promises] = await Promise.all([
       knowledge.searchChunks(db as any, orgId, vector, "source", k),
       knowledge.searchChunks(db as any, orgId, vector, "commitment", 4),
@@ -82,7 +82,7 @@ export async function writeOutreach(
   channel: "email" | "call" | "linkedin",
   sender: string,
 ): Promise<Outreach> {
-  const memory = await retrieve(db, orgId, key, `${lead.company} ${lead.contact_name ?? ""} ${lead.notes ?? ""}`);
+  const memory = await retrieve(db, orgId, `${lead.company} ${lead.contact_name ?? ""} ${lead.notes ?? ""}`);
   const history =
     touches
       .slice(0, 10)
@@ -149,7 +149,7 @@ export async function analyseTranscript(
   key: string,
   call: { participant: string; direction: string; transcript: string },
 ): Promise<CallAnalysis> {
-  const memory = await retrieve(db, orgId, key, `${call.participant}\n${call.transcript.slice(0, 1500)}`, 4);
+  const memory = await retrieve(db, orgId, `${call.participant}\n${call.transcript.slice(0, 1500)}`, 4);
   const out = await structured(
     key,
     [
@@ -193,7 +193,7 @@ export async function writeSupportReply(
   key: string,
   ticket: { id: string; requester: string; channel: string; priority: string; subject: string; body: string },
 ): Promise<SupportReply> {
-  const memory = await retrieve(db, orgId, key, `${ticket.subject}\n${ticket.body}`, 6);
+  const memory = await retrieve(db, orgId, `${ticket.subject}\n${ticket.body}`, 6);
   const { data: prior } = await db
     .from("tickets")
     .select("subject,ai_reply,resolution,status")

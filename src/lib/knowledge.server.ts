@@ -1,4 +1,5 @@
-import { chunkText, embedTexts, cosine } from "./ai-provider.server";
+import { chunkText, cosine } from "./ai-provider.server";
+import { embedTexts } from "./embeddings.server";
 
 type SupabaseLike = {
   rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -71,7 +72,6 @@ export function findIncompleteKnowledgeItems(
 /** Chunk a source document and store one embedding per chunk. */
 export async function indexSource(
   supabase: SupabaseLike,
-  key: string,
   orgId: string,
   source: KnowledgeSource,
 ): Promise<number> {
@@ -94,7 +94,7 @@ export async function indexSource(
   // Generate all embeddings before replacing the current index so provider failures
   // never erase a previously usable index.
   const inputs = chunks.map((c) => `${source.title}\n\n${c}`);
-  const vectors = await embedTexts(key, inputs);
+  const vectors = await embedTexts(inputs, "document");
   await removePrevious();
 
   const rows = chunks.map((content, i) => ({
@@ -115,13 +115,12 @@ export async function indexSource(
 /** Store one embedding per commitment so promises can be matched semantically. */
 export async function indexCommitments(
   supabase: SupabaseLike,
-  key: string,
   orgId: string,
   commitments: { id: string; text: string }[],
   precomputed?: number[][],
 ): Promise<number[][]> {
   if (commitments.length === 0) return [];
-  const vectors = precomputed ?? (await embedTexts(key, commitments.map((c) => c.text)));
+  const vectors = precomputed ?? (await embedTexts(commitments.map((c) => c.text), "document"));
 
   // Re-indexing must replace existing vectors rather than append duplicates.
   const { error: deleteError } = await supabase
@@ -146,8 +145,8 @@ export async function indexCommitments(
   return vectors;
 }
 
-export async function embedQuery(key: string, text: string): Promise<number[]> {
-  const [v] = await embedTexts(key, [text]);
+export async function embedQuery(text: string): Promise<number[]> {
+  const [v] = await embedTexts([text], "query");
   return v ?? [];
 }
 
@@ -183,7 +182,7 @@ export async function findDuplicateCommitment(
 export { cosine };
 
 /** Repair missing, partial, and duplicate workspace embeddings. */
-export async function reindexWorkspace(supabase: SupabaseLike, key: string, orgId: string) {
+export async function reindexWorkspace(supabase: SupabaseLike, orgId: string) {
   const [{ data: sources, error: sourcesError }, { data: commitments, error: commitmentsError }, { data: existing, error: existingError }] =
     await Promise.all([
       supabase.from("sources").select("id,title,content").eq("org_id", orgId),
@@ -202,7 +201,7 @@ export async function reindexWorkspace(supabase: SupabaseLike, key: string, orgI
 
   let chunks = 0;
   for (const source of pending.sources) {
-    chunks += await indexSource(supabase, key, orgId, source);
+    chunks += await indexSource(supabase, orgId, source);
   }
 
   const pendingCommitments = pending.commitments.map((commitment) => ({
@@ -211,7 +210,7 @@ export async function reindexWorkspace(supabase: SupabaseLike, key: string, orgI
   }));
 
   for (let i = 0; i < pendingCommitments.length; i += 40) {
-    await indexCommitments(supabase, key, orgId, pendingCommitments.slice(i, i + 40));
+    await indexCommitments(supabase, orgId, pendingCommitments.slice(i, i + 40));
   }
 
   return { chunks, commitments: pendingCommitments.length };

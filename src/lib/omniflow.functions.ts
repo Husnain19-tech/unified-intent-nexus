@@ -353,7 +353,7 @@ export const ingestSource = createServerFn({ method: "POST" })
     if (sourceError) throw new Error(sourceError.message);
 
     // Semantic index of the document itself (plus any decisions and their reasoning).
-    const indexedChunks = await knowledge.indexSource(supabase, key, orgId, {
+    const indexedChunks = await knowledge.indexSource(supabase, orgId, {
       id: source.id as string,
       title: data.title,
       content: decisionNote ? `${data.content}\n\n${decisionNote}` : data.content,
@@ -367,8 +367,8 @@ export const ingestSource = createServerFn({ method: "POST" })
       (c) => `${c.owner_name} promised ${c.counterparty || "the team"}: ${c.promise}. ${c.quote ?? ""}`.trim(),
     );
 
-    const { embedTexts } = await import("./ai-provider.server");
-    const candidateVectors = candidateTexts.length > 0 ? await embedTexts(key, candidateTexts) : [];
+    const { embedTexts } = await import("./embeddings.server");
+    const candidateVectors = await embedTexts(candidateTexts, "document");
 
     const kept: { index: number; vector: number[] }[] = [];
     let duplicates = 0;
@@ -417,7 +417,6 @@ export const ingestSource = createServerFn({ method: "POST" })
       // Index the new promises so future captures can be matched against them.
       await knowledge.indexCommitments(
         supabase,
-        key,
         orgId,
         inserted.map((row, i) => ({ id: row.id, text: candidateTexts[kept[i]!.index] ?? row.promise })),
         kept.map((k) => k.vector),
@@ -545,10 +544,8 @@ export const reindexKnowledge = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const supabase = context.supabase as unknown as SupabaseLike;
     const orgId = await currentOrg(supabase);
-    const key = process.env["ANTHROPIC_API_KEY"];
-    if (!key) throw new Error("AI is not configured for this project.");
     const knowledge = await import("./knowledge.server");
-    return await knowledge.reindexWorkspace(supabase, key, orgId);
+    return await knowledge.reindexWorkspace(supabase, orgId);
   });
 
 export const askKnowledge = createServerFn({ method: "POST" })
@@ -569,9 +566,9 @@ export const askKnowledge = createServerFn({ method: "POST" })
       .from("knowledge_chunks")
       .select("id", { count: "exact", head: true })
       .eq("org_id", orgId);
-    if (!count) await knowledge.reindexWorkspace(supabase, key, orgId);
+    if (!count) await knowledge.reindexWorkspace(supabase, orgId);
 
-    const queryVector = await knowledge.embedQuery(key, data.question);
+    const queryVector = await knowledge.embedQuery(data.question);
     const [passages, promiseMatches] = await Promise.all([
       knowledge.searchChunks(supabase, orgId, queryVector, "source", 10),
       knowledge.searchChunks(supabase, orgId, queryVector, "commitment", 6),
