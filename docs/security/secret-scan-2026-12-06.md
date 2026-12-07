@@ -10,6 +10,6 @@ Tool: gitleaks 8.28.0, `gitleaks git . --redact`, 147 commits scanned.
 Classification was done by key prefix and role, without printing values: no `service_role`, Anthropic, Voyage, or other secret key appears in history. The `.env` was removed from the tree in d0507ed; only `.env.example` is tracked now.
 
 ## Actions
-1. History is not rewritten (Lovable sync, AGENTS.md). Exposure is limited to the old project's public client key.
+1. History is not rewritten (published history is shared; no rewrite is needed for a publishable key). Exposure is limited to the old project's public client key.
 2. After the new Supabase projects are live and verified, delete or pause the old Lovable Cloud Supabase project so the exposed URL/key are inert.
 3. A gitleaks job is added to CI (Task 9) so future commits are scanned.

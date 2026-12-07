@@ -7,7 +7,6 @@ const valid = {
   SUPABASE_SERVICE_ROLE_KEY: "sb_secret_secretvalue2",
   ANTHROPIC_API_KEY: "sk-ant-secretvalue3",
   VOYAGE_API_KEY: "pa-secretvalue4",
-  CRON_SECRET: "cronsecretvalue5",
 };
 
 describe("getEnv", () => {
@@ -15,6 +14,7 @@ describe("getEnv", () => {
     const env = getEnv(valid);
     expect(env.SUPABASE_URL).toBe(valid.SUPABASE_URL);
     expect(env.ANTHROPIC_MODEL).toBe("claude-sonnet-5-5");
+    expect(env.CRON_SECRET).toBeUndefined();
     expect(env.CRON_SECRET_PREVIOUS).toBeUndefined();
   });
 

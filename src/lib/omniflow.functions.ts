@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { getAiStatus } from "./ai-errors.server";
+import { AI_TIMEOUT_MS, aiErrorMessage, getAiStatus } from "./ai-errors.server";
 
 export type Commitment = {
   id: string;
@@ -491,8 +491,20 @@ async function runPrompt(prompt: string, system: string) {
   const { createClaudeProvider, getClaudeModel } = await import("./ai-provider.server");
   const { streamText } = await import("ai");
   const claude = createClaudeProvider(key);
-  const result = streamText({ model: claude(getClaudeModel()), system, prompt, maxOutputTokens: 16000 });
-  return await result.text;
+  try {
+    const result = streamText({
+      model: claude(getClaudeModel()),
+      system,
+      prompt,
+      maxOutputTokens: 16000,
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    return await result.text;
+  } catch (error) {
+    const friendly = aiErrorMessage(error);
+    if (friendly) throw new Error(friendly);
+    throw error;
+  }
 }
 
 function commitmentLines(rows: Commitment[]) {
@@ -598,7 +610,10 @@ export const askKnowledge = createServerFn({ method: "POST" })
       return { answer: "There is nothing recorded yet, so the memory has no answer to give.", citations: [] };
     }
 
+    let answer: string;
+    try {
     const result = streamText({
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
       model: createClaudeProvider(key)(getClaudeModel()),
       system:
         "You answer strictly from the organisation's own retrieved passages and tracked promises. Explain the reasoning behind decisions, quote sparingly, and cite the passage numbers you used like [2]. If the retrieved material does not contain the answer, say so plainly instead of guessing. Maximum 150 words.",
@@ -606,7 +621,12 @@ export const askKnowledge = createServerFn({ method: "POST" })
       maxOutputTokens: 16000,
     });
 
-    const answer = await result.text;
+    answer = await result.text;
+    } catch (error) {
+      const friendly = aiErrorMessage(error);
+      if (friendly) throw new Error(friendly);
+      throw error;
+    }
 
     const citations = passages.slice(0, 5).map((p, i) => {
       const s = p.source_id ? sourceById.get(p.source_id) : undefined;

@@ -17,3 +17,26 @@ describe("healthResponse", () => {
     expect(Object.keys(body).sort()).toEqual(["status", "time"]);
   });
 });
+
+import { readinessResponse } from "./health";
+
+describe("readinessResponse", () => {
+  it("returns 503 naming missing variables, never values", async () => {
+    const res = readinessResponse({ SUPABASE_URL: "https://x.supabase.co" });
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { status: string; missing: string[] };
+    expect(body.status).toBe("not_ready");
+    expect(body.missing.includes("ANTHROPIC_API_KEY")).toBe(true);
+    expect(JSON.stringify(body).includes("x.supabase.co")).toBe(false);
+  });
+  it("returns 200 when configuration is complete", async () => {
+    const res = readinessResponse({
+      SUPABASE_URL: "https://x.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "p",
+      SUPABASE_SERVICE_ROLE_KEY: "s",
+      ANTHROPIC_API_KEY: "a",
+      VOYAGE_API_KEY: "v",
+    });
+    expect(res.status).toBe(200);
+  });
+});

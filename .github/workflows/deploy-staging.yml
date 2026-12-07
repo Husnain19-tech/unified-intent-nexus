@@ -13,8 +13,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Tests, lint and typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run lint
+      - run: bun run typecheck
+
   migrate:
     name: Apply Supabase migrations to staging
+    needs: verify
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -45,7 +57,7 @@ jobs:
 
       - name: Push migrations
         if: steps.gate.outputs.ready == 'true'
-        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
 
   deploy:
     name: Build and deploy to Azure staging
@@ -58,10 +70,15 @@ jobs:
         id: gate
         env:
           AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$AZURE_CREDENTIALS" ] || [ -z "$AZURE_WEBAPP_NAME" ]; then
             echo "::notice::AZURE_CREDENTIALS or AZURE_WEBAPP_NAME not set; skipping deploy. See docs/runbooks/azure-staging.md."
             echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$STAGING_SUPABASE_URL" ] || [ -z "$STAGING_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::STAGING_SUPABASE_URL and STAGING_SUPABASE_PUBLISHABLE_KEY must be set, otherwise the browser build cannot reach Supabase."
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -102,3 +119,6 @@ jobs:
         run: |
           curl --retry 10 --retry-delay 15 --retry-all-errors --fail --silent --show-error \
             "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/api/public/health"
+          # Readiness names any missing app setting (503 body lists variable names only).
+          curl --retry 3 --retry-delay 10 --fail --silent --show-error \
+            "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/api/public/ready"
