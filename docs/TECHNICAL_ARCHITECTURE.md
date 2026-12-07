@@ -11,18 +11,18 @@ OmniFlow is being developed toward an AI-native business operating system. The r
 | Layer | Current evidence |
 |---|---|
 | UI / application | React 19, TypeScript, TanStack Start and TanStack Router |
-| Build / development | Vite 8, `@lovable.dev/vite-tanstack-config`, Bun lockfile |
+| Build / development | Vite 8 (explicit TanStack Start, React, Tailwind, Nitro plugins), Bun lockfile |
 | Styling | Tailwind CSS 4, Radix UI components |
 | Data and authentication | Supabase JS client, Supabase Postgres, authenticated middleware |
 | Database schema / migrations | Supabase migrations and Drizzle configuration are present |
 | AI reasoning | Vercel AI SDK with Anthropic provider adapter |
-| AI model routing | Anthropic-compatible requests routed through `https://ai.gateway.lovable.dev/v1`; model constant currently `anthropic/claude-sonnet-5` |
-| Embeddings | Lovable AI Gateway embeddings endpoint; model constant currently `google/gemini-embedding-2` |
+| AI model routing | Direct Anthropic API via `@ai-sdk/anthropic`; model from `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`) |
+| Embeddings | Voyage AI (`voyage-4`, 1024 dimensions, `VOYAGE_API_KEY`) |
 | Server-side logic | TanStack Start server routes and `*.functions.ts` / `*.server.ts` modules |
 
 ### AI provider detail
 
-`src/lib/ai-gateway.server.ts` exports `createLovableClaudeProvider`. It configures the Anthropic SDK with the Lovable gateway as `baseURL`, so this is not currently a direct Anthropic API endpoint. The API key is supplied at runtime. Embeddings use a separate gateway endpoint and model.
+`src/lib/ai-provider.server.ts` exports `createClaudeProvider`, which configures the Anthropic provider with the runtime `ANTHROPIC_API_KEY`. Embeddings are separate: `src/lib/embeddings.server.ts` calls Voyage AI and enforces the 1024-dimension vector size used by the `knowledge_chunks` column.
 
 Do not place key values in source, documentation, examples, or evaluator output. Environment variable *names* may be documented; values must remain in the deployment secret store.
 
@@ -38,13 +38,15 @@ Do not place key values in source, documentation, examples, or evaluator output.
 
 The code references these names. Confirm deployment configuration separately; this list does not prove that values are configured.
 
-- `LOVABLE_API_KEY`
+- `ANTHROPIC_API_KEY`
+- `ANTHROPIC_MODEL`
+- `VOYAGE_API_KEY`
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `CRON_SECRET`
 - `CRON_SECRET_PREVIOUS`
-- `LOVABLE_DB_MIGRATION_URL`
+- `DB_MIGRATION_URL`
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
@@ -52,7 +54,7 @@ The code references these names. Confirm deployment configuration separately; th
 
 ### Environment template
 
-The repository includes a placeholder-only `.env.example` for local setup. Copy it to a local `.env` file and supply credentials through your own secret manager or local environment. Never commit a populated `.env` file. `LOVABLE_DB_MIGRATION_URL` is only needed for a separately authorized migration workflow; it is not required for normal application startup.
+The repository includes a placeholder-only `.env.example` for local setup. Copy it to a local `.env` file and supply credentials through your own secret manager or local environment. Never commit a populated `.env` file. `DB_MIGRATION_URL` is only needed for a separately authorized migration workflow; it is not required for normal application startup.
 
 ## Verification gaps
 
