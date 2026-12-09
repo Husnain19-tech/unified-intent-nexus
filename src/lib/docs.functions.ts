@@ -101,11 +101,10 @@ export const saveDoc = createServerFn({ method: "POST" })
     }
 
     try {
-      const key = process.env["LOVABLE_API_KEY"];
       // Empty content needs no provider call; indexSource still removes stale chunks.
-      if (text && !key) throw new Error("AI key missing");
+      if (text && !process.env["VOYAGE_API_KEY"]) throw new Error("Embeddings key missing");
       const { indexSource } = await import("./knowledge.server");
-      const n = await indexSource(db, key ?? "", orgId, { id: sourceId!, title: data.title, content: text });
+      const n = await indexSource(db, orgId, { id: sourceId!, title: data.title, content: text });
       return { indexed: n, memory: text ? ("ok" as const) : ("empty" as const) };
     } catch (e) {
       return { indexed: 0, memory: "pending" as const, reason: e instanceof Error ? e.message : String(e) };
