@@ -9,7 +9,7 @@ Goal: a free staging copy of OmniFlow on Azure App Service, deployed automatical
 ## 1. Supabase (staging and production are separate projects)
 1. supabase.com > New project, name `omniflow-staging`, strong database password (save it in a password manager).
 2. Project Settings > API: note the Project URL, the publishable key, and the service role key.
-3. (After step 2.2 gives you the web app name) Authentication > URL Configuration: set **Site URL** to `https://<webapp>.azurewebsites.net` and add `https://<webapp>.azurewebsites.net/**` to **Redirect URLs**.
+3. (After step 2.2 gives you the web app name) Authentication > URL Configuration: set **Site URL** to the web app's **Default domain** (Overview page; new apps get a random suffix, e.g. `name-xxxx.westus3-01.azurewebsites.net`) and add `https://<default domain>/**` to **Redirect URLs**.
 4. Account > Access Tokens: create a token for CI.
 5. Authentication > Providers > Email: Supabase's built-in email is limited to a few messages per hour. For staging testing switch **Confirm email** off, or configure your own SMTP.
 6. Voyage (embeddings): accounts without a payment method are limited to about 3 requests per minute, so the first reindex can report "busy". Add a payment method (free allowance still applies) or retry.
@@ -48,9 +48,9 @@ Until these exist the deploy workflow skips with a notice instead of failing.
 
 ## 5. First deploy and checks
 1. Actions > "Deploy staging" > Run workflow (or push to `main`/`chore/decouple-lovable`). Migrations in `supabase/migrations` apply first, then the build deploys.
-2. Wait for the post-deploy health check (up to ~2.5 minutes for F1 cold start). It calls `https://<webapp>.azurewebsites.net/api/public/health`.
+2. Wait for the post-deploy health check (up to ~2.5 minutes for F1 cold start). It calls `https://<default domain>/api/public/health`.
 3. Open the site, create an account (email + password), sign in, create a task.
-4. Open `https://<webapp>.azurewebsites.net/api/public/ready`: `ready` means all settings are present; otherwise it answers 503 with the missing variable names. Web App > Log stream also prints a `[config]` line.
+4. Open `https://<default domain>/api/public/ready`: `ready` means all settings are present; otherwise it answers 503 with the missing variable names. Web App > Log stream also prints a `[config]` line.
 5. If the F1 plan cannot be created in your region (quota 0), pick another region.
 
 ## 6. Budget alert (do this first on pay-as-you-go)

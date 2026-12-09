@@ -117,8 +117,15 @@ jobs:
       - name: Post-deploy health check (allows F1 cold start)
         if: steps.gate.outputs.ready == 'true'
         run: |
+          # New App Service apps get a unique default host name (name-<random>.<region>-01.azurewebsites.net).
+          HOST=$(az webapp list --query "[?name=='${AZURE_WEBAPP_NAME}'].defaultHostName | [0]" -o tsv)
+          if [ -z "$HOST" ]; then
+            echo "::error::Could not find web app ${AZURE_WEBAPP_NAME} in the subscription."
+            exit 1
+          fi
+          echo "Checking https://${HOST}"
           curl --retry 10 --retry-delay 15 --retry-all-errors --fail --silent --show-error \
-            "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/api/public/health"
+            "https://${HOST}/api/public/health"
           # Readiness names any missing app setting (503 body lists variable names only).
           curl --retry 3 --retry-delay 10 --fail --silent --show-error \
-            "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/api/public/ready"
+            "https://${HOST}/api/public/ready"
