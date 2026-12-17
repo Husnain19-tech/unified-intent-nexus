@@ -2,7 +2,7 @@ name: OmniFlow CI
 
 on:
   push:
-    branches: [main, chore/omni-evaluator-baseline]
+    branches: [main, chore/omni-evaluator-baseline, chore/decouple-lovable]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,3 +43,17 @@ jobs:
       - name: Build for production
         if: always()
         run: bun run build
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

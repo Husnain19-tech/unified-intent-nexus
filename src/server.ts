@@ -2,6 +2,14 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { getEnv } from "./lib/env.server";
+
+// Fail loudly in the logs (names only, never values) if production config is incomplete.
+try {
+  getEnv();
+} catch (error) {
+  console.error(`[config] ${(error as Error).message}`);
+}
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;

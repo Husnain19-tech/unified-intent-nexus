@@ -454,16 +454,6 @@ IMPLEMENTATION STATUS: All listed technologies are available for free under open
 
 OmniFlow transcends the traditional tool stack by introducing causal intelligence into business operations. It doesn’t just manage tasks; it understands context, predicts misalignment, enforces accountability, and autonomously orchestrates workflows. The result is an organization that is more resilient, more intelligent, and more aligned capable of acting with the cohesion and foresight of a single mind. This is not merely a software investment; it is the foundational upgrade to an organization's operational DNA.
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/4e5943d4-ae65-4a32-b7cb-a0f8e6b0c6d3).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).

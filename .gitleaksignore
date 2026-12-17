@@ -1,0 +1,4 @@
+# Old Lovable Cloud project's Supabase *publishable* (browser-safe) key, committed in .env on 2026-09-06.
+# Reviewed in docs/security/secret-scan-2026-12-06.md. No rotation needed; retire the old project instead.
+c454927d3a1e5e6f7bb80ef1e05eccf31fcbcf29:.env:generic-api-key:2
+c454927d3a1e5e6f7bb80ef1e05eccf31fcbcf29:.env:generic-api-key:5

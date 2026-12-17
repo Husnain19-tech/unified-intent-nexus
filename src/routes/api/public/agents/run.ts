@@ -4,20 +4,28 @@ export const Route = createFileRoute("/api/public/agents/run")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!/^Bearer \S+$/.test(request.headers.get("authorization") ?? "")) {
+          return new Response("Unauthorized", { status: 401 });
+        }
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const db = supabaseAdmin as any;
 
-        // Verify the caller holds the private scheduler token.
-        const token = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-        if (!token) return new Response("Unauthorized", { status: 401 });
-        const { data: row } = await db.from("scheduler_tokens").select("token").eq("id", 1).maybeSingle();
-        const { createHash, timingSafeEqual } = await import("node:crypto");
-        const h = (v: string) => createHash("sha256").update(v).digest();
-        if (!row?.token || !timingSafeEqual(h(token), h(row.token))) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+        // CRON_SECRET (or the previous one) first; legacy per-database scheduler token as fallback.
+        const { isAuthorizedScheduler } = await import("@/lib/scheduler-auth.server");
+        const allowed = await isAuthorizedScheduler(
+          request.headers.get("authorization"),
+          {
+            CRON_SECRET: process.env["CRON_SECRET"],
+            CRON_SECRET_PREVIOUS: process.env["CRON_SECRET_PREVIOUS"],
+          },
+          async () => {
+            const { data: row } = await db.from("scheduler_tokens").select("token").eq("id", 1).maybeSingle();
+            return row?.token ?? null;
+          },
+        );
+        if (!allowed) return new Response("Unauthorized", { status: 401 });
 
-        const key = process.env["LOVABLE_API_KEY"];
+        const key = process.env["ANTHROPIC_API_KEY"];
         if (!key) return new Response("AI not configured", { status: 500 });
 
         const { runAgents } = await import("@/lib/agents.server");

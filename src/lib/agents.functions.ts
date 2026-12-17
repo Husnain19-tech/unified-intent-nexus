@@ -67,7 +67,7 @@ export const runAgentsNow = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const supabase = context.supabase as any;
     const orgId = await orgOf(supabase);
-    const key = process.env["LOVABLE_API_KEY"];
+    const key = process.env["ANTHROPIC_API_KEY"];
     if (!key) throw new Error("AI is not configured for this project.");
     const { runAgents } = await import("./agents.server");
     return await runAgents(supabase, orgId, key, "manual");

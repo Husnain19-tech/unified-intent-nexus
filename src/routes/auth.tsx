@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { signInWithPassword, signUpWithPassword } from "@/lib/auth-actions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -36,39 +36,22 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin },
-        });
-        if (error) throw error;
-        if (!data.session) {
+        const r = await signUpWithPassword(email, password, window.location.origin);
+        if (r.error) throw new Error(r.error);
+        if (r.needsConfirmation) {
           setSent(true);
           return;
         }
-        navigate({ to: "/command", replace: true });
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        navigate({ to: "/command", replace: true });
+        const r = await signInWithPassword(email, password);
+        if (r.error) throw new Error(r.error);
       }
+      navigate({ to: "/command", replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong");
     } finally {
       setBusy(false);
     }
-  }
-
-  async function google() {
-    setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (result.error) {
-      toast.error("Google sign-in failed. Try email instead.");
-      setBusy(false);
-      return;
-    }
-    if (result.redirected) return;
-    navigate({ to: "/command", replace: true });
   }
 
   return (
@@ -94,18 +77,6 @@ function AuthPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               Your organization's promises, risks and alignment in one live view.
             </p>
-
-            <button
-              onClick={google}
-              disabled={busy}
-              className="mt-6 w-full rounded-md border border-border bg-secondary px-4 py-2.5 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50"
-            >
-              Continue with Google
-            </button>
-
-            <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-widest text-muted-foreground">
-              <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
-            </div>
 
             <form onSubmit={submit} className="space-y-3">
               <input

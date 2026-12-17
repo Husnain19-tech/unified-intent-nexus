@@ -15,7 +15,7 @@ The root README is the aspirational OmniFlow vision and includes a legacy propos
 
 ## Executive assessment
 
-The current repository is a React 19 + TypeScript + TanStack Start application using Supabase/Postgres, Tailwind 4, and a Lovable AI Gateway configured with Anthropic-compatible reasoning and Gemini embeddings. It contains meaningful operational workflows for tasks, documents, commitments, knowledge retrieval, sales leads, pipeline, call-transcript analysis, support tickets, basic finance records, and four AI agents.
+The current repository is a React 19 + TypeScript + TanStack Start application using Supabase/Postgres, Tailwind 4, and direct Anthropic reasoning and Voyage embeddings. It contains meaningful operational workflows for tasks, documents, commitments, knowledge retrieval, sales leads, pipeline, call-transcript analysis, support tickets, basic finance records, and four AI agents.
 
 The evidence does **not** support calling the current build a complete autonomous business operating system, a production CRM/ERP replacement, or a platform with 50+ live integrations. The current product is a functional operations MVP/prototype with AI-assisted and partially autonomous capabilities.
 
